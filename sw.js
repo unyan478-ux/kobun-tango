@@ -1,6 +1,6 @@
 /* Offline cache for the phone version. build.py writes a hash of the files into VERSION below,
    so the phone picks up a new copy the next time it opens the app online. */
-const VERSION = '3ff2bf8440db';
+const VERSION = 'd342be449469';
 const CACHE = 'kobun-app-' + VERSION;
 const FONTS = 'kps-fonts';   // shared with the 公共・政経 app on the same site: both use the same web fonts
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
