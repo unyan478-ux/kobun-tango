@@ -35,6 +35,9 @@
   --heat1: #D3EADD; --heat2: #98CDAE; --heat3: #4FA57A; --heat4: #157556;
   --on-heat3: #1E2329; --on-heat4: #FFFFFF;
   --sheet: rgba(212, 28, 50, 0.88); /* 赤シート */
+  --memo-ink: #24539E;     /* 青ペン: the learner's own notes */
+  --memo-bg: #EEF3FC;
+  --memo-line: #A9C0E8;
   --focus: #2B5CB8;
   --shadow: 0 1px 2px rgba(23, 35, 60, .06), 0 6px 20px rgba(23, 35, 60, .05);
   --f-ui: "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
@@ -48,6 +51,7 @@
     --heat1: #1E3A2D; --heat2: #2A5E45; --heat3: #3B8B63; --heat4: #4CC79A;
     --on-heat3: #121519; --on-heat4: #121519;
     --sheet: rgba(196, 34, 56, 0.92); --focus: #8DB2FF; --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 20px rgba(0, 0, 0, .25);
+    --memo-ink: #9DBBFF; --memo-bg: #1C2433; --memo-line: #3A4D72;
     color-scheme: dark;
   }
 }
@@ -58,6 +62,7 @@
   --heat1: #1E3A2D; --heat2: #2A5E45; --heat3: #3B8B63; --heat4: #4CC79A;
   --on-heat3: #121519; --on-heat4: #121519;
   --sheet: rgba(196, 34, 56, 0.92); --focus: #8DB2FF; --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 20px rgba(0, 0, 0, .25);
+  --memo-ink: #9DBBFF; --memo-bg: #1C2433; --memo-line: #3A4D72;
   color-scheme: dark;
 }
 [hidden] { display: none !important; }
@@ -432,6 +437,26 @@ textarea.inp { min-height: 104px; resize: vertical; line-height: 1.65; }
 .again-chip { font-size: 12px; font-weight: 700; color: var(--red); border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; }
 .sheet .wordrev .hw { font-size: 26px; margin-top: 0; }
 .wordrev .entry { margin-top: 8px; }
+
+/* 自分のメモ: a note the learner writes on a word while solving (blue pen). On the front of a card it stays covered until tapped,
+   because it usually holds the answer; once the meaning is shown it sits right under the headword. */
+.memo { margin-top: 12px; padding: 8px 12px 10px; border: 1.5px solid var(--memo-line); border-radius: 8px; background: var(--memo-bg); display: grid; gap: 4px; }
+.memo-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.memo-k { font-size: 12px; font-weight: 700; letter-spacing: .1em; color: var(--memo-ink); }
+.memo .linkbtn { color: var(--memo-ink); padding: 2px 0; }
+.memo-t { font-size: 15.5px; line-height: 1.75; color: var(--memo-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.memo-add, .memo-cover { margin-top: 12px; width: 100%; min-height: 40px; padding: 7px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1.5px dashed var(--memo-line); border-radius: 8px; background: transparent; color: var(--memo-ink); font-size: 13.5px; text-align: left; cursor: pointer; }
+.memo-add:hover, .memo-cover:hover { border-style: solid; }
+.memo-add span, .memo-cover span { white-space: nowrap; }
+.memo-add small { min-width: 0; font-size: 11.5px; color: var(--ink-3); text-align: right; line-height: 1.4; }
+.memo-cover { background: var(--memo-bg); font-weight: 700; }
+.memo-cover small { font-weight: 400; font-size: 12px; }
+.memo textarea.inp { min-height: 88px; background: var(--paper); border-color: var(--memo-line); }
+.memo-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.memo-st { font-size: 12px; color: var(--ink-3); }
+/* small in the line, but with a finger-sized hit area */
+.memo-chip { background: none; border: 0; padding: 10px 8px; margin: -10px -4px; font-size: 12px; line-height: 1.6; color: var(--memo-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.ritem .memo, .ritem .memo-add { margin-top: 2px; }
 </style>
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
@@ -509,6 +534,9 @@ const ORDER = PARTS.flatMap(p => p.units).filter(u => UNIT_INFO[u]);
 const EXAM_DAY = new Date(2027, 0, 16);
 const K_PROG = 'kobun.prog.v1', K_META = 'kobun.meta.v1', K_PREFS = 'kobun.prefs.v1', K_SESSION = 'kobun.session.v1';
 const K_LOGS = 'kobun.logs.v1', K_DEV = 'kobun.device.v1', K_CLOUD = 'kobun.cloud.v1', K_DIRTY = 'kobun.dirty.v1', K_CLOUD_OFF = 'kobun.cloud.off';
+/* 自分のメモ: notes[id] = [本文, 書いた時刻(秒)]. An emptied note stays as ['', 時刻] so that deleting it reaches the other devices too.
+   Notes are the learner's own writing: 「学習記録をリセット」 keeps them. */
+const K_NOTES = 'kobun.notes.v1', MEMO_MAX = 1000, MEMO_U = 'memo';
 /* the other study apps live on the same site; a key saved by any of them opens the same private repository */
 const OTHER_KEYS = ['kps.cloud.v1', 'kkm.cloud.v1', 'kyote.cloud.v1'];
 const DATA_REPO = 'unyan478-ux/kokyo-seikei-data';
@@ -636,10 +664,11 @@ function fixPrefs(pr) {
   return P;
 }
 const Store = {
-  prog: {}, marks: {}, logs: {}, log: {}, resetAt: 0, prefs: defaultPrefs(), dev: '', daysum: {}, hours: {},
+  prog: {}, marks: {}, notes: {}, logs: {}, log: {}, resetAt: 0, prefs: defaultPrefs(), dev: '', daysum: {}, hours: {},
   load() {
     const p = LS.get(K_PROG); if (p && typeof p === 'object') this.prog = p;
     const m = LS.get(K_META); if (m && typeof m === 'object') { this.marks = obj(m.marks); this.resetAt = +m.resetAt || 0; }
+    this.notes = obj(LS.get(K_NOTES));
     this.logs = obj(LS.get(K_LOGS));
     this.daysum = obj(LS.get(K_DAYSUM));
     this.hours = obj(LS.get(K_HOURS));
@@ -669,11 +698,22 @@ const Store = {
   },
   own(day) { const mine = this.logs[this.dev]; return mine && mine[day] ? mine[day].slice() : null; },
   ownHour(hk) { const hm = this.hours[this.dev]; return hm && hm[hk] ? hm[hk].slice() : null; },
-  saveLocal() { LS.set(K_PROG, this.prog); LS.set(K_META, this.metaDoc()); LS.set(K_LOGS, this.logs); LS.set(K_HOURS, this.hours); },
+  saveLocal() { LS.set(K_PROG, this.prog); LS.set(K_META, this.metaDoc()); LS.set(K_LOGS, this.logs); LS.set(K_HOURS, this.hours); LS.set(K_NOTES, this.notes); },
   savePrefs() { this.prefs.at = now(); LS.set(K_PREFS, this.prefs); Cloud.touch(); },
   metaDoc() { return { marks: this.marks, resetAt: this.resetAt }; },
   marked(id) { const m = this.marks[id]; return !!(m && m[0]); },
-  hasContent() { return Object.keys(this.prog).length > 0 || Object.keys(this.marks).length > 0 || Object.keys(this.log).length > 0 || this.prefs.at > 0 || this.resetAt > 0; },
+  hasContent() { return Object.keys(this.prog).length > 0 || Object.keys(this.marks).length > 0 || Object.keys(this.notes).length > 0 || Object.keys(this.log).length > 0 || this.prefs.at > 0 || this.resetAt > 0; },
+  note(id) { const n = this.notes[id]; return Array.isArray(n) && typeof n[0] === 'string' ? n[0] : ''; },
+  /* saved on every keystroke; trailing spaces and blank lines are dropped */
+  setNote(id, text) {
+    const t = String(text == null ? '' : text).replace(/\s+$/, '').slice(0, MEMO_MAX);
+    if (t === this.note(id)) return false;
+    if (!t && !this.notes[id]) return false;
+    this.notes[id] = [t, now()];
+    LS.set(K_NOTES, this.notes); Cloud.touch();
+    return true;
+  },
+  noteIds() { return Q.filter(q => this.note(q.id)).map(q => q.id); },
   record(id, grade, secs, at) {
     const t = today(), old = this.prog[id], s = srs(id);
     const sameDay = !!old && dayOf((+old[3] || 0) * 1000) === t;
@@ -778,9 +818,22 @@ function mergeDaysum(rs) {
 }
 
 /* ---------- one copy of the records: the cloud file or a backup file ----------
-   { app:'kobun', v:1, savedAt, by, resetAt, prog, marks, logs, prefs } */
+   { app:'kobun', v:1, savedAt, by, resetAt, prog, marks, notes, logs, prefs } */
 function recordsDoc() {
-  return { app: 'kobun', v: 1, savedAt: now(), by: Store.dev, resetAt: Store.resetAt, prog: Store.prog, marks: Store.marks, logs: Store.logs, prefs: Store.prefs, daysum: Store.daysum, hours: Store.hours };
+  return { app: 'kobun', v: 1, savedAt: now(), by: Store.dev, resetAt: Store.resetAt, prog: Store.prog, marks: Store.marks, notes: Store.notes, logs: Store.logs, prefs: Store.prefs, daysum: Store.daysum, hours: Store.hours };
+}
+/* notes: per word the newer one wins (a reset does not touch them). Returns [how many notes came in, behind]. */
+function mergeNotes(rn) {
+  let n = 0, behind = false;
+  rn = obj(rn);
+  for (const id in rn) {
+    const r = rn[id];
+    if (!UNIT_INFO[id.slice(0, 3)] || !Array.isArray(r) || typeof r[0] !== 'string' || !(+r[1] > 0)) continue;
+    const l = Store.notes[id];
+    if (!Array.isArray(l) || +r[1] > +l[1]) { Store.notes[id] = [r[0].slice(0, MEMO_MAX), +r[1]]; n++; }
+  }
+  for (const id in Store.notes) { const r = rn[id]; if (!Array.isArray(r) || +Store.notes[id][1] > +r[1]) { behind = true; break; } }
+  return [n, behind];
 }
 /* Fold another copy into this device. Per word and per ☆ the newer answer wins; logs are kept per device;
    a newer "reset" clears what came before it. `behind` = the other copy lacks something this device has. */
@@ -816,6 +869,9 @@ function mergeDoc(d) {
     if (!l || +r[1] > +l[1]) { Store.marks[id] = [r[0] ? 1 : 0, +r[1]]; changed = true; }
   }
   for (const id in Store.marks) { const r = rm[id]; if (!Array.isArray(r) || +Store.marks[id][1] > +r[1]) { behind = true; break; } }
+  const nm = mergeNotes(d.notes);
+  if (nm[0]) changed = true;
+  if (nm[1]) behind = true;
   if (rReset >= Store.resetAt && d.logs && typeof d.logs === 'object') { for (const k in d.logs) changed = Store.mergeLogMap(k, d.logs[k]) || changed; }
   if (rReset >= Store.resetAt) changed = mergeHours(d.hours) || changed;
   const rl = obj(d.logs);
@@ -830,7 +886,7 @@ function mergeDoc(d) {
   if (rpAt > Store.prefs.at) { Store.prefs = fixPrefs(d.prefs); LS.set(K_PREFS, Store.prefs); changed = true; }
   else if (Store.prefs.at > rpAt) behind = true;
   Store.sumLog();
-  return { changed, behind, updated, total };
+  return { changed, behind, updated, total, notes: nm[0] };
 }
 
 /* ---------- sync through the private GitHub repository the other study apps already use (works without Claude) ---------- */
@@ -1022,6 +1078,7 @@ function importFile(file) {
       Store.saveLocal(); if (res.behind || res.changed) Cloud.touch();
       msg = res.updated ? '記録を読み込みました。' + fmt(res.updated) + '語の記録が新しくなりました（ファイル内 ' + fmt(res.total) + '語）。'
         : '記録を読み込みました。ファイルの記録はこの端末と同じか古いので、変わった記録はありません。';
+      if (res.notes) msg += '自分のメモは ' + fmt(res.notes) + '語分が新しくなりました。';
     }
     if (cloud) {
       bkMsg('連携ファイルを確かめています…');
@@ -1185,6 +1242,7 @@ function renderHome() {
     <section class="sheet" id="progress">${progressHtml()}</section>
     <section class="sheet" id="heat">${heatHtml()}</section>
     <section class="sheet" id="units">${unitsHtml()}</section>
+    <section class="sheet" id="memos"${Store.noteIds().length ? '' : ' hidden'}>${memosHtml()}</section>
     <section class="sheet" id="settings">${settingsHtml()}</section>
     <section class="sheet" id="cloud">${cloudHtml()}</section>
     <details class="sheet" id="custom"><summary>条件を選んで解く</summary>${customHtml()}</details>
@@ -1214,7 +1272,14 @@ function refreshHome() {
   $('#progress').innerHTML = progressHtml();
   $('#heat').innerHTML = heatHtml();
   $('#units').innerHTML = unitsHtml();
+  const ms = $('#memos'); if (ms) { ms.innerHTML = memosHtml(); ms.hidden = !Store.noteIds().length; }
   updateCustomInfo();
+}
+function memosHtml() {
+  const n = Store.noteIds().length;
+  return `<div class="sec-head"><h2>自分のメモ</h2><span class="hint" style="margin:0">${fmt(n)}語</span></div>
+  <p class="c-text">解きながら書いたメモです。メモした単語だけを読み返したり、解いたりできます。</p>
+  <div class="bk-btns"><button type="button" class="btn small" data-act="read" data-unit="${MEMO_U}">メモを読む</button><button type="button" class="btn small" data-act="memo-go">メモした単語を解く</button></div>`;
 }
 
 function todayHtml() {
@@ -1370,7 +1435,7 @@ function cloudHtml() {
 
 const OPTS = [
   { key: 'imp', label: '重要度', items: [[1, 'すべて'], [2, '★★以上'], [3, '★★★のみ']] },
-  { key: 'target', label: '対象', items: [['all', 'すべて'], ['new', '未学習'], ['ng', '要復習（×）'], ['due', '今日の復習'], ['mark', '☆印']] },
+  { key: 'target', label: '対象', items: [['all', 'すべて'], ['new', '未学習'], ['ng', '要復習（×）'], ['due', '今日の復習'], ['mark', '☆印'], ['memo', 'メモあり']] },
   { key: 'order', label: '順番', items: [['smart', 'おすすめ'], ['random', 'ランダム'], ['seq', '単元順']] },
   { key: 'count', label: '語数', items: [[10, '10語'], [20, '20語'], [50, '50語'], [0, '全部']] },
 ];
@@ -1406,6 +1471,7 @@ function howtoHtml() {
     <li><b>例文の4択は共テの問1と同じ形</b>　覚えてきた単語は、例文の傍線部の解釈を4つから選ぶ形でも出ます。まぐれ当たりなら「まぐれだった」を押します。現代語と同じ意味の選択肢は、たいていひっかけです。</li>
     <li><b>忘れかけたころにもう一度</b>　×の単語は翌日、○の単語は4日後 → 10日後 → 21日後と、間をあけて自動で出ます。覚えた単語はほとんど出なくなり、苦手な単語だけが何度も出ます。</li>
     <li><b>新しい単語は品詞をまぜて出る</b>　似た形容詞ばかり続くとまざって覚えにくいので、動詞・形容詞・名詞・敬語などを少しずつ出します。まとめて見たいときは「単元ごと」の「読む」（赤シートつき）を使います。</li>
+    <li><b>覚えにくい単語は自分のメモを</b>　カードの「✎ メモを書く」で、覚え方・まちがえた理由・似た単語とのちがい（例：あふ・みゆ・見る＝結婚）などを書いておけます。書くそばから保存され、ほかの端末ともそろいます。次にその単語が出たときは、意味を見たあと単語のすぐ下に出ます（表のうちは隠れていて、タップで見られます）。</li>
     <li><b>わからない所はGPTで</b>　言葉を長押しで選ぶと「GPTで調べる」、単語ごとの「GPTに聞く」で質問できます（質問文はコピーもされます）。GPTは別のタブで開くので、このタブに戻れば同じ単語から続きます。</li>
     <li><b>計画</b>　★★★を${md(PLAN[0].until)}まで、★★を${md(PLAN[1].until)}まで、★を${md(PLAN[2].until)}までに1周。1/10〜1/13に覚えた単語の最終確認が入ります。単語はここで覚え、読み方は本物の過去問で身につけます。</li>
   </ol>
@@ -1421,6 +1487,7 @@ function buildPool(p) {
     if (p.target === 'ng') return boxOf(q.id) === 1;
     if (p.target === 'due') { const s = srs(q.id); return !!s && s.due <= t; }
     if (p.target === 'mark') return Store.marked(q.id);
+    if (p.target === 'memo') return !!Store.note(q.id);
     return true;
   });
 }
@@ -1476,8 +1543,9 @@ function renderQuestion() {
   const again = S.res.some(r => r.id === q.id);
   // a word that comes back after a × is asked by recall, so the same 4択 is not simply remembered
   const f = again ? { fmt: 'card', xi: 0 } : pickFormat(q);
+  memoEditing.clear();
   cur = { q, n: S.i + 1, fmt: f.fmt, xi: f.xi, phase: 'ask', perm: shuffle([0, 1, 2, 3]), picked: null, ok: null, hint: false,
-    t0: Date.now(), again, grade: null, info: null, undo: null, fluke: false };
+    t0: Date.now(), again, grade: null, info: null, undo: null, fluke: false, memoPeek: false };
   drawQuiz();
   if (!gallery) window.scrollTo(0, 0);
 }
@@ -1534,14 +1602,66 @@ function entryHtml(q, hi) {
 function fbHtml(ok, ansLine) {
   return `<div class="fb">${ok ? MARK_OK : MARK_NG}<div><p class="fb-title">${ok ? '正解' : '不正解'}</p>${ansLine ? `<p class="fb-ans">${ansLine}</p>` : ''}</div></div>`;
 }
+/* ---------- 自分のメモ ----------
+   one slot per word: the editor while writing, the note itself, a covered note (front of a card), or the button that opens the editor.
+   In lists the note is part of what the red sheet hides, and a new note starts from the small 「✎ メモ」 in the item's top line. */
+const memoEditing = new Set();
+const MEMO_PH = '覚え方・まちがえた理由・似た単語とのちがいなど';
+function memoHtml(q, o) {
+  o = o || {};
+  const id = q.id, text = Store.note(id);
+  let inner = '';
+  if (memoEditing.has(id)) {
+    inner = `<div class="memo editing">
+      <label class="memo-k" for="memo-${id}">自分のメモ</label>
+      <textarea class="inp" id="memo-${id}" data-memo-inp="${id}" maxlength="${MEMO_MAX}" placeholder="${MEMO_PH}">${esc(text)}</textarea>
+      <div class="memo-foot"><span class="memo-st" role="status">書くとそのつど保存されます</span><button type="button" class="btn small" data-act="memo-done" data-id="${id}">閉じる</button></div>
+    </div>`;
+  } else if (text && o.cover) {
+    inner = `<button type="button" class="memo-cover" data-act="memo-peek"><span>自分のメモ</span><small>タップで見る</small></button>`;
+  } else if (text) {
+    inner = `<div class="memo"><div class="memo-head"><span class="memo-k">自分のメモ</span><button type="button" class="linkbtn" data-act="memo-edit" data-id="${id}">直す</button></div><p class="memo-t${o.list ? ' hid' : ''}">${esc(text)}</p></div>`;
+  } else if (!o.list) {
+    inner = `<button type="button" class="memo-add" data-act="memo-edit" data-id="${id}"><span>✎ メモを書く</span><small>覚え方・似た単語とのちがいなど</small></button>`;
+  }
+  return `<div class="memo-slot" data-memo="${id}">${inner}</div>`;
+}
+function fitMemo(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(Math.max(ta.scrollHeight + 4, 88), 360) + 'px'; }
+/* draw a word's memo again wherever it is on screen: the quiz card, or the word's item in a list */
+function redrawMemo(id) {
+  if (view === 'quiz' && cur && cur.q.id === id) drawQuiz();
+  else {
+    const q = QBY.get(id);
+    document.querySelectorAll('.ritem[data-id="' + id + '"]').forEach(el => {
+      const peek = el.classList.contains('peek');
+      const box = document.createElement('div'); box.innerHTML = itemHtml(q, { unit: el.dataset.u === '1' });
+      const fresh = box.firstElementChild; if (peek) fresh.classList.add('peek');
+      el.replaceWith(fresh);
+    });
+  }
+  const ms = $('#memos'); if (ms && view === 'home') { ms.innerHTML = memosHtml(); ms.hidden = !Store.noteIds().length; }
+}
+function memoEdit(id) {
+  if (!QBY.has(id)) return;
+  memoEditing.add(id); redrawMemo(id);
+  const ta = document.getElementById('memo-' + id);
+  if (ta) { fitMemo(ta); ta.focus(); const n = ta.value.length; try { ta.setSelectionRange(n, n); } catch (e) { /* caret is optional */ } }
+}
+function memoDone(id) {
+  const ta = document.getElementById('memo-' + id);
+  if (ta) Store.setNote(id, ta.value);
+  memoEditing.delete(id); redrawMemo(id);
+}
+
 function cardHtml(q) {
   if (cur.phase === 'ask') {
     const x = q.x[0];
     return wordHead(q, false) + (cur.hint && x
       ? `<div class="ex hintbox"><p class="ex-t">${marked(x.t, 'u')}</p><p class="ex-s">${srcText(x)}</p></div><p class="think">例文の中での意味を考えてから、下のボタンを押す。</p>`
-      : `<p class="think">意味を頭に浮かべてから下のボタンを押す。${x ? '<button type="button" class="linkbtn" data-act="hint">例文でヒントを見る</button>' : ''}</p>`);
+      : `<p class="think">意味を頭に浮かべてから下のボタンを押す。${x ? '<button type="button" class="linkbtn" data-act="hint">例文でヒントを見る</button>' : ''}</p>`)
+      + memoHtml(q, { cover: !cur.memoPeek });
   }
-  return wordHead(q, true) + entryHtml(q, -1);
+  return wordHead(q, true) + memoHtml(q) + entryHtml(q, -1);
 }
 function mcHtml(q) {
   const x = q.x[cur.xi], done = cur.phase === 'done';
@@ -1556,7 +1676,8 @@ function mcHtml(q) {
   return `<p class="qlead">傍線部の意味として最も適当なものを一つ選べ。</p>
     <p class="qtext">${marked(x.t, 'u')}</p><p class="qsrc">${srcText(x)}</p>
     <div class="choices" role="group" aria-label="選択肢">${items}</div>`
-    + (done ? fbHtml(cur.ok, cur.ok ? '' : `正解は <b>${cur.perm.indexOf(x.a) + 1}</b> の選択肢`) + `<div class="reveal wordrev">${wordHead(q, true)}${entryHtml(q, cur.xi)}</div>` : '');
+    + (done ? fbHtml(cur.ok, cur.ok ? '' : `正解は <b>${cur.perm.indexOf(x.a) + 1}</b> の選択肢`) + `<div class="reveal wordrev">${wordHead(q, true)}${memoHtml(q)}${entryHtml(q, cur.xi)}</div>`
+      : memoHtml(q, { cover: !cur.memoPeek }));
 }
 function drawQuiz() {
   const q = cur.q, N = S.ids.length;
@@ -1585,8 +1706,8 @@ function drawQuiz() {
   if (cur.phase === 'done' && !gallery) { const b = $('#next-btn'); if (b && window.matchMedia('(pointer: fine)').matches) b.focus({ preventScroll: true }); }
 }
 function keyHint() {
-  if (cur.phase === 'done') return 'キーボード：Enter で次へ';
-  if (cur.phase === 'reveal') return 'キーボード：1 または X で×、2 で△、3 または O で○';
+  if (cur.phase === 'done') return 'キーボード：Enter で次へ、M でメモ';
+  if (cur.phase === 'reveal') return 'キーボード：1 または X で×、2 で△、3 または O で○、M でメモ';
   if (cur.fmt === 'mc') return 'キーボード：1〜4 で選ぶ';
   return 'キーボード：Enter で意味を見る、H で例文のヒント';
 }
@@ -1670,9 +1791,11 @@ function itemHtml(q, o) {
   o = o || {};
   const lv = lvOf(q.id), s = srs(q.id);
   const base = posFront(q.p), note = q.p.slice(base.length);
-  return `<div class="ritem" data-act="peek" tabindex="0">
-    <div class="r-meta">${o.unit ? `<span class="chip">${unitNo(q.u)} ${esc(UNIT_INFO[q.u][0])}</span>` : ''}<span class="lv" data-l="${lv}">${LEVELS[lv]}${s ? '・次 ' + md(s.due) : ''}</span>${q.p ? `<span class="chip type">${esc(base)}${note ? `<span class="hid">${esc(note)}</span>` : ''}</span>` : ''}${stars(q.imp)}${Store.marked(q.id) ? '<span class="chip">☆印</span>' : ''}</div>
+  const canAdd = !Store.note(q.id) && !memoEditing.has(q.id);
+  return `<div class="ritem" data-act="peek" data-id="${q.id}" data-u="${o.unit ? 1 : 0}" tabindex="0">
+    <div class="r-meta">${o.unit ? `<span class="chip">${unitNo(q.u)} ${esc(UNIT_INFO[q.u][0])}</span>` : ''}<span class="lv" data-l="${lv}">${LEVELS[lv]}${s ? '・次 ' + md(s.due) : ''}</span>${q.p ? `<span class="chip type">${esc(base)}${note ? `<span class="hid">${esc(note)}</span>` : ''}</span>` : ''}${stars(q.imp)}${Store.marked(q.id) ? '<span class="chip">☆印</span>' : ''}${canAdd ? `<button type="button" class="memo-chip" data-act="memo-edit" data-id="${q.id}">✎ メモ</button>` : ''}</div>
     <p class="r-w">${esc(q.w)}${q.k ? `<small class="hid">${esc(q.k)}</small>` : ''}${q.y ? `<small>読み：${esc(q.y)}</small>` : ''}</p>
+    ${memoHtml(q, { list: true })}
     <div class="r-body">
       <ol class="meanings small hid">${q.m.map(m => `<li><span>${esc(m)}</span></li>`).join('')}</ol>
       ${q.x.map(x => `<div class="ex"><p class="ex-t">${marked(x.t, 'u')}</p><p class="ex-tr hid">${marked(x.tr, 'b')}</p><p class="ex-s">${q.m.length > 1 ? `<span class="mnum hid">${x.mi + 1}</span>` : ''}${srcText(x)}</p></div>`).join('')}
@@ -1684,19 +1807,23 @@ function itemHtml(q, o) {
 const TIER_NAME = { 3: '★★★ 最重要', 2: '★★ 重要', 1: '★ 発展' };
 function renderRead(u) {
   readUnit = u;
-  const list = BYUNIT[u] || [], info = UNIT_INFO[u];
-  const groups = [3, 2, 1].map(imp => ({ imp, items: list.filter(q => q.imp === imp) })).filter(g => g.items.length);
+  const memo = u === MEMO_U;
+  const list = memo ? Q.filter(q => Store.note(q.id)) : BYUNIT[u] || [], info = memo ? ['自分のメモ'] : UNIT_INFO[u];
+  const groups = memo ? (list.length ? [{ imp: 0, items: list }] : []) : [3, 2, 1].map(imp => ({ imp, items: list.filter(q => q.imp === imp) })).filter(g => g.items.length);
   V.read.innerHTML = `
   <div class="readbar"><div class="wrap">
     <button type="button" class="btn ghost small" data-act="home">← もどる</button>
-    <h1>${unitNo(u)} ${esc(info[0])}</h1>
+    <h1>${memo ? '' : unitNo(u) + ' '}${esc(info[0])}</h1>
     <button type="button" class="btn small toggle" data-act="sheet" aria-pressed="${sheetOn}">赤シート</button>
   </div></div>
   <div class="wrap ${sheetOn ? 'sheet-on' : ''}" id="read-body">
-    <p class="read-intro">${list.length}語。単語と意味・例文・解説を上から読んでいこう。「赤シート」をONにすると意味と訳が隠れ、単語をタップするとめくれます。読むだけでは記録は変わりません。</p>
-    ${groups.length ? groups.map(g => `<section class="sheet topic"><h2>${TIER_NAME[g.imp]}<span class="count">${g.items.length}語</span></h2>${g.items.map(q => itemHtml(q)).join('')}</section>`).join('') : '<p class="empty">この単元の単語はまだありません。</p>'}
+    <p class="read-intro">${memo ? `メモを書いた${list.length}語（単元順）。「赤シート」をONにすると意味・訳・メモが隠れ、単語をタップするとめくれます。メモは「直す」で書きかえられます（全部消すと一覧から外れます）。`
+      : `${list.length}語。単語と意味・例文・解説を上から読んでいこう。「赤シート」をONにすると意味と訳が隠れ、単語をタップするとめくれます。読むだけでは記録は変わりません。`}</p>
+    ${groups.length ? groups.map(g => `<section class="sheet topic"><h2>${memo ? '自分のメモ' : TIER_NAME[g.imp]}<span class="count">${g.items.length}語</span></h2>${g.items.map(q => itemHtml(q, { unit: memo })).join('')}</section>`).join('')
+      : `<p class="empty">${memo ? 'メモを書いた単語はまだありません。解いているときに「✎ メモを書く」で書けます。' : 'この単元の単語はまだありません。'}</p>`}
     <div class="btnrow">
-      <button type="button" class="btn primary" data-act="unit-go" data-unit="${u}">この単元を解く（${Store.prefs.chunk}語）</button>
+      ${memo ? (list.length ? `<button type="button" class="btn primary" data-act="memo-go">メモした単語を解く（${Math.min(list.length, Store.prefs.chunk)}語）</button>` : '')
+        : `<button type="button" class="btn primary" data-act="unit-go" data-unit="${u}">この単元を解く（${Store.prefs.chunk}語）</button>`}
       <button type="button" class="btn" data-act="home">ホームへ</button>
     </div>
   </div>`;
@@ -1709,7 +1836,8 @@ function doSearch(term) {
   const head = [], rest = [];
   for (const q of Q) {
     if (q._w === undefined) { q._w = normSearch([q.w, q.y, q.k].join(' ')); q._k = normSearch([q.m.join(' '), q.x.map(x => plain(x.t) + ' ' + plain(x.tr)).join(' '), q.e].join(' ')); }
-    if (q._w.includes(t)) head.push(q); else if (q._k.includes(t)) rest.push(q);
+    const mt = Store.note(q.id);
+    if (q._w.includes(t)) head.push(q); else if (q._k.includes(t) || (mt && normSearch(mt).includes(t))) rest.push(q);
   }
   const hits = head.concat(rest).slice(0, 40), more = head.length + rest.length > 40;
   box.innerHTML = hits.length ? hits.map(q => itemHtml(q, { unit: true })).join('') + (more ? '<p class="res-note">最初の40件を表示しています。言葉を足して絞りこめます。</p>' : '')
@@ -1764,7 +1892,11 @@ document.addEventListener('click', e => {
       V.read.querySelectorAll('.ritem.peek').forEach(x => x.classList.remove('peek'));
       break;
     }
-    case 'peek': if (el.closest('.sheet-on') && !String(window.getSelection && window.getSelection()).trim()) el.classList.toggle('peek'); break;
+    case 'peek': if (e.target.closest('.memo.editing')) break; if (el.closest('.sheet-on') && !String(window.getSelection && window.getSelection()).trim()) el.classList.toggle('peek'); break;
+    case 'memo-edit': memoEdit(el.dataset.id); break;
+    case 'memo-done': memoDone(el.dataset.id); break;
+    case 'memo-peek': if (cur) { cur.memoPeek = true; drawQuiz(); } break;
+    case 'memo-go': startWith({ units: ORDER.slice(), imp: 1, target: 'memo', order: 'smart', count: Store.prefs.chunk }, 'メモした単語'); break;
     case 'home': goHome(); break;
     case 'quit': if (S) { delete S.look; if (S.i < S.ids.length) LS.set(K_SESSION, S); else LS.del(K_SESSION); } goHome(); break;
     case 'reveal': reveal(); break;
@@ -1776,7 +1908,7 @@ document.addEventListener('click', e => {
     case 'mark': if (cur) { Store.toggleMark(cur.q.id); drawQuiz(); } break;
     case 'retry-wrong': { const ids = (V.result.dataset.wrong || '').split(',').filter(Boolean); startSession(shuffle(ids), '×の単語'); break; }
     case 'reset-ask': {
-      $('#reset-area').innerHTML = '<div class="reset-confirm"><span>すべての学習記録・☆印・カレンダーを消します。元に戻せません。</span><button type="button" class="btn small red" data-act="reset-yes">消す</button><button type="button" class="btn small" data-act="reset-no">やめる</button></div>';
+      $('#reset-area').innerHTML = '<div class="reset-confirm"><span>すべての学習記録・☆印・カレンダーを消します（自分のメモは残ります）。元に戻せません。</span><button type="button" class="btn small red" data-act="reset-yes">消す</button><button type="button" class="btn small" data-act="reset-no">やめる</button></div>';
       break;
     }
     case 'reset-yes': Store.reset(); renderHome(); break;
@@ -1809,14 +1941,24 @@ document.addEventListener('change', e => {
   if (cb.checked) sel.add(cb.dataset.pick); else sel.delete(cb.dataset.pick);
   setUnits([...sel]);
 });
-document.addEventListener('input', e => { if (e.target.id === 'search') { clearTimeout(searchTimer); const v = e.target.value; searchTimer = setTimeout(() => doSearch(v), 160); } });
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'search') { clearTimeout(searchTimer); const v = t.value; searchTimer = setTimeout(() => doSearch(v), 160); return; }
+  if (t.dataset && t.dataset.memoInp) {
+    Store.setNote(t.dataset.memoInp, t.value); fitMemo(t);
+    const st = t.closest('.memo') && t.closest('.memo').querySelector('.memo-st');
+    if (st) st.textContent = t.value.trim() ? '保存しました' : '空にすると、メモは消えます';
+  }
+});
 document.addEventListener('keydown', e => {
   if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'Escape' && e.target.dataset && e.target.dataset.memoInp) { e.preventDefault(); memoDone(e.target.dataset.memoInp); return; }
   const tag = (e.target.tagName || '').toLowerCase();
   const typing = tag === 'input' || tag === 'textarea';
   if (e.target.dataset && e.target.dataset.act === 'peek' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
   if (view !== 'quiz' || !cur || typing || e.ctrlKey || e.altKey || e.metaKey) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === 'm') { e.preventDefault(); memoEdit(cur.q.id); return; }
   if (cur.phase === 'ask') {
     if (cur.fmt === 'mc' && k >= '1' && k <= '4') { e.preventDefault(); pickChoice(+k - 1); }
     else if (cur.fmt === 'card' && tag !== 'button' && k === 'Enter') { e.preventDefault(); reveal(); }
@@ -1987,10 +2129,42 @@ function selfTest() {
     if (!Store.daysum[20261201] || Store.daysum[today()][3] === 1) errs.push('daysum merge ' + JSON.stringify(Store.daysum));
     if (!recordsDoc().daysum || !recordsDoc().daysum[20261201]) errs.push('daysum in file');
     if (!$('.apps a')) errs.push('links to the other apps are missing');
+    // 自分のメモ: saved per word, the newer copy wins, an emptied note travels as a deletion, and a reset keeps notes
+    const mq = Q[5], mq2 = Q[6];
+    Store.notes = {};
+    Store.setNote(mq.id, '見ゆ＝見られる→女が姿を見せる＝結婚\n\n  ');
+    if (Store.note(mq.id) !== '見ゆ＝見られる→女が姿を見せる＝結婚') errs.push('note trim ' + JSON.stringify(Store.note(mq.id)));
+    if (Store.setNote(mq2.id, '   ') || mq2.id in Store.notes) errs.push('an empty new note should not be stored');
+    if (Store.noteIds().join() !== mq.id) errs.push('noteIds ' + Store.noteIds().join());
+    if (!recordsDoc().notes[mq.id]) errs.push('notes in file');
+    const tN = +Store.notes[mq.id][1];
+    mr = mergeDoc({ app: 'kobun', v: 1, prog: {}, notes: { [mq.id]: ['古いメモ', tN - 50], [mq2.id]: ['あふ＝結婚', tN - 10] } });
+    if (Store.note(mq.id) !== '見ゆ＝見られる→女が姿を見せる＝結婚' || Store.note(mq2.id) !== 'あふ＝結婚' || mr.notes !== 1 || !mr.behind) errs.push('notes merge ' + JSON.stringify(Store.notes) + ' ' + JSON.stringify(mr));
+    mergeDoc({ app: 'kobun', v: 1, prog: {}, notes: { [mq2.id]: ['', tN + 30] } });
+    if (Store.note(mq2.id) !== '' || Store.noteIds().length !== 1) errs.push('note deletion ' + JSON.stringify(Store.notes));
+    if (buildPool(Object.assign({}, Store.prefs, { units: ORDER, imp: 1, target: 'memo' })).map(q => q.id).join() !== mq.id) errs.push('memo pool');
+    doSearch('姿を見せる＝結婚'); if (!V.home.querySelector('#search-results .ritem[data-id="' + mq.id + '"] .memo-t')) errs.push('search by memo');
+    // the memo on the quiz card: covered on the front, shown under the headword after the meaning, editable
+    Store.prefs.mode = 'card';
+    startSession([mq.id], 'memo');
+    if (!$('.memo-cover') || $('.qcard .memo-t')) errs.push('memo should be covered on the front');
+    reveal();
+    if (!$('.qcard .memo-t') || $('.qcard .memo-t').textContent !== Store.note(mq.id)) errs.push('memo after reveal');
+    memoEdit(mq.id);
+    const ta = $('#memo-' + mq.id);
+    if (!ta) errs.push('memo editor');
+    else { ta.value = 'みゆ・あふ・見る＝結婚'; ta.dispatchEvent(new Event('input', { bubbles: true })); memoDone(mq.id); }
+    if (Store.note(mq.id) !== 'みゆ・あふ・見る＝結婚' || !$('.qcard .memo-t')) errs.push('memo edit ' + Store.note(mq.id));
+    goHome();
+    if (!$('#memos') || $('#memos').hidden) errs.push('memo section on home');
+    renderRead(MEMO_U); if (V.read.querySelectorAll('.ritem').length !== 1) errs.push('memo reading list');
+    renderRead(ORDER[0]); goHome();
+    Store.prefs.mode = 'auto';
     // a reset on another device wins over older records
     const rs = now() + 1000;
     mr = mergeDoc({ app: 'kobun', v: 1, resetAt: rs, prog: {}, marks: {}, logs: {} });
     if (Object.keys(Store.prog).length || Object.keys(Store.log).length || Object.keys(Store.hours).length || Store.resetAt !== rs) errs.push('remote reset ' + Object.keys(Store.prog).length);
+    if (Store.note(mq.id) !== 'みゆ・あふ・見る＝結婚') errs.push('a reset should keep notes');
     // file content survives base64 with Japanese text
     const txt = JSON.stringify({ a: '古文単語 ☆ をかし', n: 1 });
     if (b64dec(b64enc(txt)) !== txt) errs.push('base64');
@@ -2025,6 +2199,7 @@ function galleryMode(flags) {
   for (const k in V) V[k].hidden = only.length > 0 && !only.includes(k);
   renderHome();
   const w = Q.find(q => q.x.length === 2 && q.imp === 3) || Q.find(q => q.x.length) || Q[0];
+  if (!has('nomemo')) Store.notes[w.id] = ['意味が2つあるので、例文の主語で見分ける。\n似ている単語とセットで覚える。', now()];
   S = { ids: [w.id, (Q[1] || w).id], i: 0, res: [], label: 'gallery', re: [] };
   renderQuestion();
   if ((has('mc') || has('mcask')) && w.x.length) {
